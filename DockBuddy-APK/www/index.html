@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>DockBuddy Tablet</title>
+<style>
+  * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0;
+    width: 100vw;
+    height: 100vh;
+    background: transparent;
+    overflow: hidden;
+    font-family: "Tahoma", "Segoe UI", sans-serif;
+  }
+
+  /* Tablet Dock bar at bottom of screen */
+  #tabletDock {
+    position: fixed;
+    left: 50%;
+    bottom: 10px;
+    transform: translateX(-50%);
+    width: 82vw;
+    max-width: 960px;
+    height: 62px;
+    background: rgba(24, 22, 32, 0.72);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(244, 143, 177, 0.42);
+    border-radius: 22px;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 18px;
+    z-index: 5;
+  }
+
+  .dock-status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #fbcfe8;
+    font-size: 12px;
+    font-weight: bold;
+  }
+
+  .dot-live {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #f472b6;
+    box-shadow: 0 0 8px #f472b6;
+  }
+
+  .dock-actions {
+    display: flex;
+    gap: 8px;
+  }
+
+  .dock-btn {
+    background: rgba(244, 143, 177, 0.18);
+    color: #fdf2f8;
+    border: 1px solid rgba(244, 143, 177, 0.38);
+    border-radius: 12px;
+    padding: 6px 12px;
+    font-size: 11.5px;
+    font-weight: bold;
+    cursor: pointer;
+  }
+
+  .dock-btn:active {
+    transform: scale(0.96);
+    background: rgba(244, 143, 177, 0.34);
+  }
+
+  /* Modest Pink Hijab + Skirt Character */
+  #buddyWrap {
+    position: fixed;
+    left: 50%;
+    bottom: 66px;
+    transform: translateX(-50%);
+    width: 112px;
+    height: 112px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    z-index: 15;
+    cursor: grab;
+    touch-action: none;
+  }
+
+  #buddyImg {
+    width: 96px;
+    height: 96px;
+    image-rendering: pixelated;
+    pointer-events: none;
+    transition: transform 0.15s ease;
+  }
+
+  .walk-bob {
+    animation: walkBob 0.55s infinite alternate ease-in-out;
+  }
+
+  @keyframes walkBob {
+    0% { transform: translateY(0px) rotate(-1.5deg); }
+    100% { transform: translateY(-5px) rotate(1.5deg); }
+  }
+
+  /* Speech Bubble above character */
+  #bubble {
+    position: fixed;
+    left: 50%;
+    bottom: 184px;
+    transform: translateX(-50%);
+    max-width: 320px;
+    min-width: 170px;
+    background: rgba(24, 21, 32, 0.94);
+    color: #fdf2f8;
+    border: 1px solid rgba(244, 143, 177, 0.55);
+    border-radius: 16px;
+    padding: 10px 14px;
+    font-size: 12.5px;
+    line-height: 1.5;
+    text-align: center;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.38);
+    z-index: 25;
+  }
+
+  #bubble:after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    bottom: -7px;
+    margin-left: -7px;
+    border: 7px solid transparent;
+    border-top-color: rgba(244, 143, 177, 0.55);
+    border-bottom: 0;
+  }
+
+  #permBanner {
+    display: none;
+    position: fixed;
+    top: 14px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(36, 22, 34, 0.94);
+    border: 1px solid #f472b6;
+    color: #fbcfe8;
+    border-radius: 12px;
+    padding: 8px 14px;
+    font-size: 11.5px;
+    z-index: 40;
+    gap: 10px;
+    align-items: center;
+  }
+
+  #permBanner button {
+    background: #f472b6;
+    color: #18131d;
+    border: none;
+    border-radius: 8px;
+    padding: 4px 10px;
+    font-weight: bold;
+    font-size: 11px;
+    cursor: pointer;
+  }
+</style>
+</head>
+<body>
+
+<div id="permBanner">
+  <span>فعّل صلاحية الظهور فوق التطبيقات عشان تفضل دايماً شغالة على التاب</span>
+  <button id="grantPermBtn">تفعيل</button>
+</div>
+
+<div id="bubble">أهلاً يا بطل! جاهزة معاك على الدوك طول الوقت.</div>
+
+<div id="buddyWrap">
+  <img id="buddyImg" src="./buddy_girl.png" alt="DockBuddy">
+</div>
+
+<div id="tabletDock">
+  <div class="dock-status">
+    <span class="dot-live"></span>
+    <span id="statusLabel">Always-On • وضع الدوك</span>
+  </div>
+  <div class="dock-actions">
+    <button class="dock-btn" id="btnWalk">تمشي على الدوك</button>
+    <button class="dock-btn" id="btnStudy">تشجيع مذاكرة</button>
+    <button class="dock-btn" id="btnDrink">ميه وراحة</button>
+  </div>
+</div>
+
+<script>
+  const buddyWrap = document.getElementById('buddyWrap');
+  const buddyImg = document.getElementById('buddyImg');
+  const bubble = document.getElementById('bubble');
+  const statusLabel = document.getElementById('statusLabel');
+  const permBanner = document.getElementById('permBanner');
+  const grantPermBtn = document.getElementById('grantPermBtn');
+
+  const quotes = [
+    "مذاكرة هادية على الرايق، متنساش تاخد نفسك!",
+    "اللبس البينك والجيبة الشيك جاهزين، يلا ننجز اللي ورانا!",
+    "خليك مركز على التاب، وأنا متابعاك هنا على الدوك.",
+    "اشرب كوباية ميه وريح عينك دقيقتين لو حسيت بإرهاق."
+  ];
+
+  let cx = window.innerWidth * 0.5;
+  let bottomPx = 66;
+  let facing = 1;
+  let dragging = false;
+  let autoWalk = true;
+  let qIdx = 0;
+
+  function applyPos() {
+    const minX = window.innerWidth * 0.14;
+    const maxX = window.innerWidth * 0.86;
+    cx = Math.max(minX, Math.min(maxX, cx));
+    buddyWrap.style.left = cx + 'px';
+    buddyWrap.style.bottom = bottomPx + 'px';
+    bubble.style.left = Math.max(175, Math.min(window.innerWidth - 175, cx)) + 'px';
+    bubble.style.bottom = (bottomPx + 118) + 'px';
+    buddyImg.style.transform = `scaleX(${facing})`;
+  }
+
+  function sayMsg(txt) {
+    bubble.textContent = txt;
+    bubble.style.display = 'block';
+  }
+
+  buddyWrap.addEventListener('pointerdown', (e) => {
+    dragging = true;
+    autoWalk = false;
+    buddyImg.classList.remove('walk-bob');
+    buddyWrap.setPointerCapture(e.pointerId);
+    sayMsg("هوب! حركني لأي مكان على الدوك!");
+  });
+
+  buddyWrap.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    cx = e.clientX;
+    bottomPx = Math.max(66, Math.min(window.innerHeight - 160, window.innerHeight - e.clientY - 40));
+    applyPos();
+  });
+
+  buddyWrap.addEventListener('pointerup', () => {
+    if (!dragging) return;
+    dragging = false;
+    bottomPx = 66;
+    autoWalk = true;
+    buddyImg.classList.add('walk-bob');
+    applyPos();
+    sayMsg(quotes[qIdx % quotes.length]);
+    qIdx++;
+  });
+
+  document.getElementById('btnWalk').onclick = () => {
+    autoWalk = !autoWalk;
+    if (autoWalk) {
+      buddyImg.classList.add('walk-bob');
+      statusLabel.textContent = "Always-On • بتمشي على الدوك";
+      sayMsg("ماشية على الدوك أهو ومستعدة!");
+    } else {
+      buddyImg.classList.remove('walk-bob');
+      statusLabel.textContent = "Always-On • واقفة ثابتة";
+      sayMsg("ثابتة في مكاني ومستنياك.");
+    }
+  };
+
+  document.getElementById('btnStudy').onclick = () => {
+    sayMsg("يلا نكمل مذاكرة بتركيز! خطوة بخطوة هتخلص كله.");
+  };
+
+  document.getElementById('btnDrink').onclick = () => {
+    sayMsg("وقت الميه والراحة! خد بريك قصير وارجع فريش.");
+  };
+
+  grantPermBtn.onclick = () => {
+    if (window.DockBridge && window.DockBridge.requestOverlayPermission) {
+      window.DockBridge.requestOverlayPermission();
+    }
+  };
+
+  window.onOverlayPermStatus = function(granted) {
+    permBanner.style.display = granted ? 'none' : 'flex';
+  };
+
+  // Gentle dock patrol loop
+  setInterval(() => {
+    if (!autoWalk || dragging) return;
+    const minX = window.innerWidth * 0.16;
+    const maxX = window.innerWidth * 0.84;
+    cx += facing * 2.2;
+    if (cx >= maxX) { cx = maxX; facing = -1; }
+    else if (cx <= minX) { cx = minX; facing = 1; }
+    applyPos();
+  }, 40);
+
+  // Periodic friendly tips
+  setInterval(() => {
+    if (dragging) return;
+    sayMsg(quotes[qIdx % quotes.length]);
+    qIdx++;
+  }, 28000);
+
+  buddyImg.classList.add('walk-bob');
+  applyPos();
+</script>
+</body>
+</html>
