@@ -44,7 +44,7 @@ jobs:
           chmod +x "$SDKMANAGER"
           "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
 
-      - name: Prepare web assets, launcher icon, and build debug APK
+      - name: Build debug APK with detailed error output
         shell: bash
         run: |
           set -e
@@ -86,16 +86,7 @@ jobs:
           fi
 
           chmod +x ./gradlew
-          set +e
-          ./gradlew assembleDebug --no-daemon --info > /tmp/gradle.log 2>&1
-          EXIT_CODE=$?
-          set -e
-
-          if [ $EXIT_CODE -ne 0 ]; then
-            echo "=== KEY GRADLE ERRORS ==="
-            grep -E "FAILURE:|Execution failed for task|Caused by:|error:|Could not find|A problem occurred" -A 3 /tmp/gradle.log | tail -n 80 || tail -n 60 /tmp/gradle.log
-            exit $EXIT_CODE
-          fi
+          ./gradlew clean assembleDebug --no-daemon --stacktrace
 
           APK_FILE=$(find "$(pwd)" -name "app-debug.apk" | head -n 1)
           echo "Generated APK: $APK_FILE"
