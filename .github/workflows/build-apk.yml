@@ -39,8 +39,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p "$ANDROID_HOME/cmdline-tools/latest" "$ANDROID_HOME/licenses"
-          printf "24333f8c77b68526631af092d474e9d37d9f1213\n84831b9409646a918e30573bab4c9c91346d8abd\nd56f518747945129f2fb2de26d7e58000587b2de\n" > "$ANDROID_HOME/licenses/android-sdk-license"
+          mkdir -p "$ANDROID_HOME/cmdline-tools/latest"
 
           if [ ! -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
             curl -fsSL "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip" -o /tmp/cmdline.zip
@@ -53,6 +52,7 @@ jobs:
 
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           chmod +x "$SDKMANAGER"
+          (yes || true) | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses >/dev/null || true
           "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
 
       - name: Prepare Android assets
@@ -63,8 +63,16 @@ jobs:
           PROJECT_ROOT="$GITHUB_WORKSPACE/DockBuddy-APK"
           ANDROID_DIR="$PROJECT_ROOT/android"
 
+          echo "Checking ANDROID_DIR: $ANDROID_DIR"
           test -d "$ANDROID_DIR"
-          test -f "$ANDROID_DIR/gradlew"
+
+          if [ ! -f "$ANDROID_DIR/gradlew" ]; then
+            echo "gradlew not found, generating Gradle 8.7 wrapper..."
+            curl -fsSL "https://services.gradle.org/distributions/gradle-8.7-bin.zip" -o /tmp/gradle.zip
+            unzip -qo /tmp/gradle.zip -d /tmp/gradle-bin
+            (cd "$ANDROID_DIR" && /tmp/gradle-bin/gradle-8.7/bin/gradle wrapper --gradle-version 8.7 --distribution-type bin)
+          fi
+          chmod +x "$ANDROID_DIR/gradlew"
 
           if [ -d "$PROJECT_ROOT/www" ]; then
             ASSET_DIR="$ANDROID_DIR/app/src/main/assets/www"
