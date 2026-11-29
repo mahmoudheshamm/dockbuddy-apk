@@ -10,8 +10,8 @@ jobs:
     runs-on: ubuntu-latest
 
     env:
-      ANDROID_HOME: /usr/local/lib/android/sdk
-      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+      ANDROID_HOME: /home/runner/android-sdk
+      ANDROID_SDK_ROOT: /home/runner/android-sdk
 
     steps:
       - name: Checkout repository
@@ -23,28 +23,25 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Install Android SDK packages (API 34)
+      - name: Install Android SDK in user home
         shell: bash
         run: |
           set -e
-          mkdir -p "$ANDROID_HOME"
-          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -name "sdkmanager" 2>/dev/null | head -n 1)
-          if [ -z "$SDKMANAGER" ]; then
-            CMDLINE_ZIP="/tmp/commandlinetools-linux.zip"
-            curl -fsSL "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip" -o "$CMDLINE_ZIP"
-            mkdir -p "$ANDROID_HOME/cmdline-tools/latest"
-            unzip -qo "$CMDLINE_ZIP" -d "$ANDROID_HOME/cmdline-tools/latest"
-            if [ -d "$ANDROID_HOME/cmdline-tools/latest/cmdline-tools" ]; then
-              mv "$ANDROID_HOME/cmdline-tools/latest/cmdline-tools/"* "$ANDROID_HOME/cmdline-tools/latest/"
-              rmdir "$ANDROID_HOME/cmdline-tools/latest/cmdline-tools"
-            fi
-            SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          mkdir -p "$ANDROID_HOME/cmdline-tools/latest"
+          CMDLINE_ZIP="/tmp/commandlinetools-linux.zip"
+          curl -fsSL "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip" -o "$CMDLINE_ZIP"
+          unzip -qo "$CMDLINE_ZIP" -d "$ANDROID_HOME/cmdline-tools/latest"
+          if [ -d "$ANDROID_HOME/cmdline-tools/latest/cmdline-tools" ]; then
+            mv "$ANDROID_HOME/cmdline-tools/latest/cmdline-tools/"* "$ANDROID_HOME/cmdline-tools/latest/"
+            rmdir "$ANDROID_HOME/cmdline-tools/latest/cmdline-tools"
           fi
+
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           chmod +x "$SDKMANAGER"
           yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses >/dev/null || true
           "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
 
-      - name: Find android folder and build debug APK
+      - name: Locate android folder and build debug APK
         shell: bash
         run: |
           set -e
@@ -73,9 +70,9 @@ jobs:
           echo "APK_PATH=$APK_FILE" >> "$GITHUB_ENV"
 
       - name: Upload app-debug.apk artifact
-        if: always()
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: DockBuddy-Tablet-APK
           path: ${{ env.APK_PATH }}
-          if-no-files-found: ignore
+          if-no-files-found: error
