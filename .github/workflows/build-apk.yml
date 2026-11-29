@@ -17,6 +17,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
+    env:
+      ANDROID_HOME: /home/runner/android-sdk
+      ANDROID_SDK_ROOT: /home/runner/android-sdk
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -31,14 +35,25 @@ jobs:
           cache: gradle
           cache-dependency-path: DockBuddy-APK/android/**/build.gradle*
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Accept Android licenses and install packages
+      - name: Install Android SDK (API 34)
+        shell: bash
         run: |
           set -euo pipefail
-          yes | sdkmanager --licenses >/dev/null 2>&1 || true
-          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+          mkdir -p "$ANDROID_HOME/cmdline-tools/latest" "$ANDROID_HOME/licenses"
+          printf "24333f8c77b68526631af092d474e9d37d9f1213\n84831b9409646a918e30573bab4c9c91346d8abd\nd56f518747945129f2fb2de26d7e58000587b2de\n" > "$ANDROID_HOME/licenses/android-sdk-license"
+
+          if [ ! -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
+            curl -fsSL "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip" -o /tmp/cmdline.zip
+            unzip -qo /tmp/cmdline.zip -d "$ANDROID_HOME/cmdline-tools/latest"
+            if [ -d "$ANDROID_HOME/cmdline-tools/latest/cmdline-tools" ]; then
+              mv "$ANDROID_HOME/cmdline-tools/latest/cmdline-tools/"* "$ANDROID_HOME/cmdline-tools/latest/"
+              rmdir "$ANDROID_HOME/cmdline-tools/latest/cmdline-tools"
+            fi
+          fi
+
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          chmod +x "$SDKMANAGER"
+          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
 
       - name: Prepare Android assets
         shell: bash
