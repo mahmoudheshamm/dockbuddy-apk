@@ -39,9 +39,9 @@ jobs:
           fi
           chmod +x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" --licenses >/dev/null || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
 
-      - name: Prepare web assets and build debug APK
+      - name: Prepare web assets, launcher icon, and build debug APK
         shell: bash
         run: |
           set -e
@@ -51,19 +51,25 @@ jobs:
             exit 1
           fi
           PROJECT_ROOT=$(dirname "$ANDROID_DIR")
-          echo "PROJECT_ROOT=$PROJECT_ROOT"
-          echo "ANDROID_DIR=$ANDROID_DIR"
 
-          # Copy www assets into android/app/src/main/assets/www so WebView loads cleanly
           if [ -d "$PROJECT_ROOT/www" ]; then
             mkdir -p "$ANDROID_DIR/app/src/main/assets/www"
             cp -r "$PROJECT_ROOT/www/"* "$ANDROID_DIR/app/src/main/assets/www/"
           fi
 
-          # Ensure ic_launcher drawable exists if mipmap is missing
+          ICON_SRC=""
           if [ -f "$ANDROID_DIR/app/src/main/res/drawable/ic_dockbuddy_notification.png" ]; then
-            mkdir -p "$ANDROID_DIR/app/src/main/res/drawable-nodpi"
-            cp "$ANDROID_DIR/app/src/main/res/drawable/ic_dockbuddy_notification.png" "$ANDROID_DIR/app/src/main/res/drawable-nodpi/ic_launcher.png"
+            ICON_SRC="$ANDROID_DIR/app/src/main/res/drawable/ic_dockbuddy_notification.png"
+          elif [ -f "$PROJECT_ROOT/www/icon.png" ]; then
+            ICON_SRC="$PROJECT_ROOT/www/icon.png"
+          fi
+
+          if [ -n "$ICON_SRC" ]; then
+            for mip in mipmap mipmap-mdpi mipmap-hdpi mipmap-xhdpi mipmap-xxhdpi mipmap-xxxhdpi; do
+              mkdir -p "$ANDROID_DIR/app/src/main/res/$mip"
+              cp "$ICON_SRC" "$ANDROID_DIR/app/src/main/res/$mip/ic_launcher.png"
+              cp "$ICON_SRC" "$ANDROID_DIR/app/src/main/res/$mip/ic_launcher_round.png"
+            done
           fi
 
           cd "$ANDROID_DIR"
