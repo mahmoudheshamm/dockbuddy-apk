@@ -23,32 +23,47 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Install Android SDK in user home
+      - name: Install Android SDK packages (API 34)
         shell: bash
         run: |
           set -e
           mkdir -p "$ANDROID_HOME/cmdline-tools/latest"
-          CMDLINE_ZIP="/tmp/commandlinetools-linux.zip"
-          curl -fsSL "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip" -o "$CMDLINE_ZIP"
-          unzip -qo "$CMDLINE_ZIP" -d "$ANDROID_HOME/cmdline-tools/latest"
-          if [ -d "$ANDROID_HOME/cmdline-tools/latest/cmdline-tools" ]; then
-            mv "$ANDROID_HOME/cmdline-tools/latest/cmdline-tools/"* "$ANDROID_HOME/cmdline-tools/latest/"
-            rmdir "$ANDROID_HOME/cmdline-tools/latest/cmdline-tools"
+          if [ ! -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
+            CMDLINE_ZIP="/tmp/commandlinetools-linux.zip"
+            curl -fsSL "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip" -o "$CMDLINE_ZIP"
+            unzip -qo "$CMDLINE_ZIP" -d "$ANDROID_HOME/cmdline-tools/latest"
+            if [ -d "$ANDROID_HOME/cmdline-tools/latest/cmdline-tools" ]; then
+              mv "$ANDROID_HOME/cmdline-tools/latest/cmdline-tools/"* "$ANDROID_HOME/cmdline-tools/latest/"
+              rmdir "$ANDROID_HOME/cmdline-tools/latest/cmdline-tools"
+            fi
           fi
+          chmod +x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" --licenses >/dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
 
-          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-          chmod +x "$SDKMANAGER"
-          yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses >/dev/null || true
-          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
-
-      - name: Locate android folder and build debug APK
+      - name: Prepare web assets and build debug APK
         shell: bash
         run: |
           set -e
           ANDROID_DIR=$(find . -maxdepth 4 -type d -name "android" | head -n 1)
-          echo "Detected ANDROID_DIR: ${ANDROID_DIR:-NONE}"
           if [ -z "$ANDROID_DIR" ]; then
+            echo "Android folder not found"
             exit 1
+          fi
+          PROJECT_ROOT=$(dirname "$ANDROID_DIR")
+          echo "PROJECT_ROOT=$PROJECT_ROOT"
+          echo "ANDROID_DIR=$ANDROID_DIR"
+
+          # Copy www assets into android/app/src/main/assets/www so WebView loads cleanly
+          if [ -d "$PROJECT_ROOT/www" ]; then
+            mkdir -p "$ANDROID_DIR/app/src/main/assets/www"
+            cp -r "$PROJECT_ROOT/www/"* "$ANDROID_DIR/app/src/main/assets/www/"
+          fi
+
+          # Ensure ic_launcher drawable exists if mipmap is missing
+          if [ -f "$ANDROID_DIR/app/src/main/res/drawable/ic_dockbuddy_notification.png" ]; then
+            mkdir -p "$ANDROID_DIR/app/src/main/res/drawable-nodpi"
+            cp "$ANDROID_DIR/app/src/main/res/drawable/ic_dockbuddy_notification.png" "$ANDROID_DIR/app/src/main/res/drawable-nodpi/ic_launcher.png"
           fi
 
           cd "$ANDROID_DIR"
@@ -62,10 +77,19 @@ jobs:
           fi
 
           chmod +x ./gradlew
-          ./gradlew assembleDebug --no-daemon --stacktrace
+          set +e
+          ./gradlew assembleDebug --no-daemon --info > /tmp/gradle.log 2>&1
+          EXIT_CODE=$?
+          set -e
+
+          if [ $EXIT_CODE -ne 0 ]; then
+            echo "=== KEY GRADLE ERRORS ==="
+            grep -E "FAILURE:|Execution failed for task|Caused by:|error:|Could not find|A problem occurred" -A 3 /tmp/gradle.log | tail -n 80 || tail -n 60 /tmp/gradle.log
+            exit $EXIT_CODE
+          fi
 
           APK_FILE=$(find "$(pwd)" -name "app-debug.apk" | head -n 1)
-          echo "Generated APK: ${APK_FILE:-NONE}"
+          echo "Generated APK: $APK_FILE"
           test -n "$APK_FILE"
           echo "APK_PATH=$APK_FILE" >> "$GITHUB_ENV"
 
