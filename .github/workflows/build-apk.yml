@@ -29,7 +29,7 @@ jobs:
           distribution: temurin
           java-version: "17"
           cache: gradle
-          cache-dependency-path: android/**/build.gradle*
+          cache-dependency-path: DockBuddy-APK/android/**/build.gradle*
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
@@ -44,16 +44,17 @@ jobs:
         run: |
           set -euo pipefail
 
-          PROJECT_ROOT="$GITHUB_WORKSPACE"
+          PROJECT_ROOT="$GITHUB_WORKSPACE/DockBuddy-APK"
           ANDROID_DIR="$PROJECT_ROOT/android"
 
           test -d "$ANDROID_DIR"
           test -f "$ANDROID_DIR/gradlew"
 
           if [ -d "$PROJECT_ROOT/www" ]; then
-            mkdir -p "$ANDROID_DIR/app/src/main/assets/www"
-            rm -rf "$ANDROID_DIR/app/src/main/assets/www"
-            cp -a "$PROJECT_ROOT/www" "$ANDROID_DIR/app/src/main/assets/www"
+            ASSET_DIR="$ANDROID_DIR/app/src/main/assets/www"
+            mkdir -p "$ASSET_DIR"
+            rm -rf "$ASSET_DIR"
+            cp -a "$PROJECT_ROOT/www" "$ASSET_DIR"
           fi
 
           ICON_SRC=""
@@ -74,7 +75,7 @@ jobs:
           fi
 
       - name: Build debug APK
-        working-directory: android
+        working-directory: DockBuddy-APK/android
         shell: bash
         run: |
           set -euo pipefail
@@ -87,7 +88,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          APK_FILE=$(find android/app/build/outputs/apk/debug -type f -name "*.apk" -print -quit)
+          APK_FILE=$(find DockBuddy-APK/android/app/build/outputs/apk/debug -type f -name "*.apk" -print -quit)
           test -n "${APK_FILE:-}"
           echo "APK_PATH=$APK_FILE" >> "$GITHUB_ENV"
           echo "APK_NAME=$(basename "$APK_FILE")" >> "$GITHUB_ENV"
@@ -108,7 +109,7 @@ jobs:
         with:
           name: build-failure-${{ github.run_number }}
           path: |
-            android/app/build/reports/**
-            android/app/build/outputs/logs/**
+            DockBuddy-APK/android/app/build/reports/**
+            DockBuddy-APK/android/app/build/outputs/logs/**
           if-no-files-found: ignore
           retention-days: 7
