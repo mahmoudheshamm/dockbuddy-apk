@@ -26,6 +26,7 @@ jobs:
       - name: Install Android SDK packages (API 34)
         shell: bash
         run: |
+          sed -i 's/\r$//' "$0"
           set -e
           mkdir -p "$ANDROID_HOME/cmdline-tools/latest"
           if [ ! -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
@@ -38,12 +39,13 @@ jobs:
             fi
           fi
           chmod +x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" --licenses >/dev/null || true
+          (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" --licenses >/dev/null || true
           "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
 
       - name: Prepare web assets, launcher icon, and build debug APK
         shell: bash
         run: |
+          sed -i 's/\r$//' "$0"
           set -e
           ANDROID_DIR=$(find . -maxdepth 4 -type d -name "android" | head -n 1)
           if [ -z "$ANDROID_DIR" ]; then
@@ -90,19 +92,4 @@ jobs:
 
           if [ $EXIT_CODE -ne 0 ]; then
             echo "=== KEY GRADLE ERRORS ==="
-            grep -E "FAILURE:|Execution failed for task|Caused by:|error:|Could not find|A problem occurred" -A 3 /tmp/gradle.log | tail -n 80 || tail -n 60 /tmp/gradle.log
-            exit $EXIT_CODE
-          fi
-
-          APK_FILE=$(find "$(pwd)" -name "app-debug.apk" | head -n 1)
-          echo "Generated APK: $APK_FILE"
-          test -n "$APK_FILE"
-          echo "APK_PATH=$APK_FILE" >> "$GITHUB_ENV"
-
-      - name: Upload app-debug.apk artifact
-        if: success()
-        uses: actions/upload-artifact@v4
-        with:
-          name: DockBuddy-Tablet-APK
-          path: ${{ env.APK_PATH }}
-          if-no-files-found: error
+            grep -E "FAILURE
