@@ -1,4 +1,4 @@
-`name: Build DockBuddy Android APK
+name: Build DockBuddy Android APK
 
 on:
   push:
@@ -29,12 +29,15 @@ jobs:
           distribution: temurin
           java-version: "17"
           cache: gradle
+          cache-dependency-path: android/**/build.gradle*
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Install Android SDK packages
-        run: sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+      - name: Accept Android licenses and install packages
+        run: |
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
 
       - name: Prepare Android assets
         shell: bash
@@ -49,7 +52,8 @@ jobs:
 
           if [ -d "$PROJECT_ROOT/www" ]; then
             mkdir -p "$ANDROID_DIR/app/src/main/assets/www"
-            cp -a "$PROJECT_ROOT/www/." "$ANDROID_DIR/app/src/main/assets/www/"
+            rm -rf "$ANDROID_DIR/app/src/main/assets/www"
+            cp -a "$PROJECT_ROOT/www" "$ANDROID_DIR/app/src/main/assets/www"
           fi
 
           ICON_SRC=""
@@ -85,11 +89,10 @@ jobs:
           set -euo pipefail
           APK_FILE=$(find android/app/build/outputs/apk/debug -type f -name "*.apk" -print -quit)
           test -n "${APK_FILE:-}"
-
           echo "APK_PATH=$APK_FILE" >> "$GITHUB_ENV"
           echo "APK_NAME=$(basename "$APK_FILE")" >> "$GITHUB_ENV"
 
-      - name: Upload app-debug.apk artifact
+      - name: Upload APK artifact
         if: success()
         uses: actions/upload-artifact@v4
         with:
