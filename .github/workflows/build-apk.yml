@@ -36,6 +36,7 @@ jobs:
 
       - name: Accept Android licenses and install packages
         run: |
+          set -euo pipefail
           yes | sdkmanager --licenses >/dev/null 2>&1 || true
           sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
 
@@ -52,9 +53,9 @@ jobs:
 
           if [ -d "$PROJECT_ROOT/www" ]; then
             ASSET_DIR="$ANDROID_DIR/app/src/main/assets/www"
-            mkdir -p "$ASSET_DIR"
             rm -rf "$ASSET_DIR"
-            cp -a "$PROJECT_ROOT/www" "$ASSET_DIR"
+            mkdir -p "$ASSET_DIR"
+            cp -a "$PROJECT_ROOT/www/." "$ASSET_DIR/"
           fi
 
           ICON_SRC=""
@@ -65,7 +66,7 @@ jobs:
           fi
 
           if [ -n "$ICON_SRC" ]; then
-            for mip in mipmap-mdpi mipmap-hdpi mipmap-xhdpi mipmap-xxhdpi mipmap-xxxhdpi; do
+            for mip in mipmap mipmap-mdpi mipmap-hdpi mipmap-xhdpi mipmap-xxhdpi mipmap-xxxhdpi; do
               mkdir -p "$ANDROID_DIR/app/src/main/res/$mip"
               cp "$ICON_SRC" "$ANDROID_DIR/app/src/main/res/$mip/ic_launcher.png"
               cp "$ICON_SRC" "$ANDROID_DIR/app/src/main/res/$mip/ic_launcher_round.png"
@@ -81,7 +82,7 @@ jobs:
           set -euo pipefail
           printf 'sdk.dir=%s\n' "$ANDROID_SDK_ROOT" > local.properties
           chmod +x ./gradlew
-          ./gradlew assembleDebug --no-daemon --stacktrace --warning-mode all
+          ./gradlew assembleDebug --no-daemon --stacktrace
 
       - name: Locate APK
         id: apk
